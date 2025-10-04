@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Camera Access (Consent Required)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; padding: 20px; max-width: 820px; margin: auto; text-align:center; }
+    h1 { font-size: 1.6rem; margin-bottom:0.2rem; }
+    p { color:#333; }
+    video { width: 100%; max-height: 65vh; background: #000; border-radius: 8px; margin-top: 12px; }
+    .controls { margin-top: 12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+    button { padding: 10px 14px; border-radius:8px; border: none; cursor: pointer; background: #0366d6; color: white; }
+    button.secondary { background: #6c757d; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .warning { background:#fff3cd; color:#856404; padding:10px; border-radius:6px; margin-top:12px; text-align:left; }
+    #status { margin-top:8px; font-weight:600; }
+    label { cursor:pointer; }
+    a.download { display:inline-block; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <h1>📸 Camera Access Page</h1>
+  <p>Is page ko kholne par browser aapse camera permission maangega. Aap "Allow" karenge tabhi camera chalega.</p>
+
+  <div class="warning">
+    <strong>Privacy note:</strong> Is page ka maksad sirf user-consent ke saath camera preview dikhana hai. Kisi ki razāmindī ke bina camera access karna illegal aur unethical hai.
+  </div>
+
+  <div style="margin-top:12px; text-align:left;">
+    <label>
+      <input id="consentCheckbox" type="checkbox" />
+      Main samajhta/ti hoon aur apni camera permission dene ke liye tayyar hoon.
+    </label>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn">🎥 Start Camera</button>
+    <button id="stopBtn" class="secondary" disabled>⛔ Stop Camera</button>
+    <button id="snapBtn" class="secondary" disabled>📸 Capture Photo</button>
+    <a id="downloadLink" class="download" style="display:none;"></a>
+  </div>
+
+  <div id="status">Status: ready</div>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const snapBtn = document.getElementById('snapBtn');
+    const statusEl = document.getElementById('status');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const consent = document.getElementById('consentCheckbox');
+    const downloadLink = document.getElementById('downloadLink');
+
+    let stream = null;
+
+    function setStatus(text) { statusEl.textContent = 'Status: ' + text; }
+
+    async function startCamera() {
+      if (!consent.checked) {
+        alert('Kripya checkbox mark karke permission de.');
+        return;
+      }
+      try {
+        setStatus('requesting permission...');
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+        setStatus('camera active — visible only on this page');
+        stopBtn.disabled = false;
+        snapBtn.disabled = false;
+        startBtn.disabled = true;
+      } catch (err) {
+        console.error(err);
+        setStatus('permission denied ya device issue');
+        alert('Camera access nahi mila: ' + (err && err.message ? err.message : 'Unknown error'));
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        const tracks = stream.getTracks();
+        tracks.forEach(t => t.stop());
+        video.srcObject = null;
+        stream = null;
+      }
+      setStatus('stopped');
+      stopBtn.disabled = true;
+      snapBtn.disabled = true;
+      startBtn.disabled = false;
+      downloadLink.style.display = 'none';
+    }
+
+    function capturePhoto() {
+      if (!stream) return;
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (!w || !h) {
+        alert('Video not ready yet — try again.');
+        return;
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.download = 'photo.png';
+        downloadLink.textContent = '📥 Download captured photo';
+        downloadLink.style.display = 'inline-block';
+      }, 'image/png');
+    }
+
+    startBtn.addEventListener('click', startCamera);
+    stopBtn.addEventListener('click', stopCamera);
+    snapBtn.addEventListener('click', capturePhoto);
+
+    window.addEventListener('beforeunload', () => {
+      if (stream) stopCamera();
+    });
+  </script>
+</body>
+</html>
